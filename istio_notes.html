@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="hi-en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Istio Service Mesh — Interview Ready Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0f1a;
+    --bg-soft:#0e1524;
+    --card:#121a2b;
+    --card-hover:#16203a;
+    --border:#223049;
+    --text:#dce6f5;
+    --muted:#8698b8;
+    --cyan:#3fd6d0;
+    --cyan-dim:#1a4f4d;
+    --amber:#f2b155;
+    --amber-dim:#4a3a1c;
+    --green:#5fd88a;
+    --green-dim:#1c3a2a;
+    --pink:#f28ca0;
+    --route: repeating-linear-gradient(90deg, var(--cyan) 0 6px, transparent 6px 12px);
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, #133a3a44, transparent),
+      radial-gradient(ellipse 700px 400px at 100% 10%, #1a2a5544, transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', system-ui, sans-serif;
+    line-height:1.6;
+    min-height:100vh;
+  }
+  code, pre, .mono{font-family:'JetBrains Mono', monospace;}
+
+  /* ---------- Layout shell ---------- */
+  .shell{
+    display:grid;
+    grid-template-columns: 280px 1fr;
+    max-width:1300px;
+    margin:0 auto;
+  }
+  @media (max-width: 900px){
+    .shell{grid-template-columns: 1fr;}
+    .sidebar{position:static; height:auto; border-right:none; border-bottom:1px solid var(--border);}
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    padding:24px 18px 40px;
+    border-right:1px solid var(--border);
+    background:var(--bg-soft);
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:6px;
+  }
+  .brand .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--cyan);
+    box-shadow:0 0 12px var(--cyan);
+  }
+  .brand span{font-weight:800; letter-spacing:0.3px; font-size:15px;}
+  .sidebar .tag{color:var(--muted); font-size:12.5px; margin:0 0 20px 20px;}
+
+  .search-box{
+    width:100%; margin-bottom:18px;
+    background:var(--card); border:1px solid var(--border); border-radius:10px;
+    padding:9px 12px; color:var(--text); font-size:13px; font-family:inherit;
+  }
+  .search-box:focus{outline:none; border-color:var(--cyan);}
+  .search-box::placeholder{color:var(--muted);}
+
+  .toc-group{margin-bottom:6px;}
+  .toc-group-title{
+    font-size:11px; text-transform:uppercase; letter-spacing:1.2px;
+    color:var(--muted); margin:18px 0 8px 4px; font-weight:700;
+  }
+  .toc-link{
+    display:flex; gap:9px; align-items:flex-start;
+    padding:6px 8px; border-radius:8px;
+    color:var(--muted); text-decoration:none; font-size:13px;
+    transition: background .15s, color .15s;
+  }
+  .toc-link .num{color:var(--cyan); font-family:'JetBrains Mono'; font-size:11px; min-width:20px;}
+  .toc-link:hover{background:var(--card); color:var(--text);}
+  .toc-link.active{background:var(--cyan-dim); color:var(--text);}
+
+  .controls{display:flex; gap:8px; margin-top:22px;}
+  .btn-mini{
+    flex:1; background:var(--card); border:1px solid var(--border); color:var(--muted);
+    border-radius:8px; padding:8px 6px; font-size:11.5px; cursor:pointer; font-family:inherit;
+    transition:.15s;
+  }
+  .btn-mini:hover{border-color:var(--cyan); color:var(--text);}
+
+  /* ---------- Main ---------- */
+  main{padding:0 0 100px;}
+
+  .hero{
+    padding:56px 48px 40px;
+    border-bottom:1px solid var(--border);
+    position:relative; overflow:hidden;
+  }
+  .hero .eyebrow{
+    color:var(--cyan); font-size:12.5px; letter-spacing:2px; text-transform:uppercase;
+    font-weight:700; margin-bottom:14px;
+  }
+  .hero h1{
+    font-size:clamp(28px, 4vw, 42px); margin:0 0 14px; font-weight:800; letter-spacing:-0.5px;
+    line-height:1.15;
+  }
+  .hero h1 .accent{color:var(--cyan);}
+  .hero p.sub{color:var(--muted); font-size:15.5px; max-width:640px; margin:0 0 30px;}
+
+  /* signature: traffic flow diagram */
+  .flow{
+    display:flex; align-items:center; gap:0; flex-wrap:wrap;
+    font-family:'JetBrains Mono'; font-size:12.5px;
+  }
+  .flow .node{
+    background:var(--card); border:1px solid var(--border); color:var(--text);
+    padding:8px 14px; border-radius:8px; white-space:nowrap;
+  }
+  .flow .node.hot{border-color:var(--cyan); color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset;}
+  .flow .wire{
+    width:34px; height:2px; background:var(--route);
+    background-size: 12px 2px; animation: dash 1.1s linear infinite;
+    margin:0 4px;
+  }
+  @keyframes dash{ to{ background-position-x: -12px; } }
+
+  @media (max-width: 700px){
+    .hero{padding:36px 20px 28px;}
+    .flow{font-size:11px;}
+  }
+
+  /* ---------- Section & cards ---------- */
+  section.part{padding:8px 48px 10px;}
+  @media (max-width: 700px){ section.part{padding:8px 20px;} }
+
+  .part-head{
+    display:flex; align-items:center; gap:14px;
+    margin:40px 0 18px;
+  }
+  .part-head .index{
+    font-family:'JetBrains Mono'; color:var(--bg); background:var(--cyan);
+    font-weight:700; font-size:13px; border-radius:8px;
+    width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .part-head h2{font-size:22px; margin:0; letter-spacing:-0.3px;}
+  .part-head .count{color:var(--muted); font-size:12.5px; margin-left:auto; font-family:'JetBrains Mono';}
+
+  details.card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    margin-bottom:12px;
+    overflow:hidden;
+    transition: border-color .15s;
+  }
+  details.card[open]{border-color:#2c3e5f;}
+  details.card summary{
+    list-style:none; cursor:pointer;
+    padding:16px 20px;
+    display:flex; align-items:center; gap:14px;
+    font-weight:600; font-size:15px;
+  }
+  details.card summary::-webkit-details-marker{display:none;}
+  details.card summary .qnum{
+    font-family:'JetBrains Mono'; color:var(--muted); font-size:12.5px;
+    min-width:28px;
+  }
+  details.card summary .chev{
+    margin-left:auto; color:var(--muted); transition:transform .2s; flex-shrink:0;
+  }
+  details.card[open] summary .chev{transform:rotate(90deg); color:var(--cyan);}
+  details.card summary:hover{background:var(--card-hover);}
+
+  .card-body{padding:0 20px 22px 62px;}
+  @media (max-width:700px){ .card-body{padding:0 16px 20px 16px;} }
+
+  .card-body p{margin:0 0 14px; color:var(--text);}
+  .card-body p.hi{
+    background:var(--bg-soft); border-left:3px solid var(--cyan);
+    padding:12px 14px; border-radius:0 8px 8px 0; font-weight:500;
+  }
+
+  .callout{
+    border-radius:10px; padding:12px 14px; margin:14px 0;
+    font-size:14px; border:1px solid transparent;
+  }
+  .callout .label{
+    font-size:11px; text-transform:uppercase; letter-spacing:1px; font-weight:700;
+    display:block; margin-bottom:6px;
+  }
+  .callout.example{background:var(--cyan-dim); border-color:#255f5c;}
+  .callout.example .label{color:var(--cyan);}
+  .callout.interview{background:var(--green-dim); border-color:#2b5940;}
+  .callout.interview .label{color:var(--green);}
+  .callout.production{background:var(--amber-dim); border-color:#6b4f22;}
+  .callout.production .label{color:var(--amber);}
+
+  pre{
+    background:#080c15; border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; overflow-x:auto; font-size:13px; margin:12px 0;
+    color:#a9e8e4;
+  }
+  code.inline{
+    background:#080c15; border:1px solid var(--border); border-radius:5px;
+    padding:1px 6px; font-size:0.9em; color:#a9e8e4;
+  }
+
+  table.rc{width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px;}
+  table.rc th, table.rc td{
+    border:1px solid var(--border); padding:9px 12px; text-align:left;
+  }
+  table.rc th{background:var(--bg-soft); color:var(--cyan); font-size:12px; text-transform:uppercase; letter-spacing:0.5px;}
+  table.rc td{color:var(--muted);}
+  table.rc tr:first-child td{color:var(--text);}
+
+  .flow-mini{
+    font-family:'JetBrains Mono'; font-size:12.5px; color:var(--muted);
+    display:flex; flex-direction:column; gap:2px; margin:14px 0;
+    border-left:2px dashed var(--border); padding-left:14px;
+  }
+  .flow-mini .step{color:var(--text);}
+  .flow-mini .step .arrow{color:var(--cyan); margin-right:6px;}
+
+  footer{
+    text-align:center; padding:40px 20px 60px; color:var(--muted); font-size:12.5px;
+  }
+  footer .dot{color:var(--cyan);}
+
+  ::-webkit-scrollbar{width:9px; height:9px;}
+  ::-webkit-scrollbar-track{background:var(--bg-soft);}
+  ::-webkit-scrollbar-thumb{background:#2a3956; border-radius:6px;}
+
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <nav class="sidebar" id="sidebar">
+    <div class="brand"><span class="dot"></span><span>ISTIO NOTES</span></div>
+    <div class="tag">Interview-ready · Hinglish</div>
+
+    <input class="search-box" id="searchBox" type="text" placeholder="Search a topic... (e.g. mTLS, 503)">
+
+    <div class="controls">
+      <button class="btn-mini" id="expandAll">Expand all</button>
+      <button class="btn-mini" id="collapseAll">Collapse all</button>
+    </div>
+
+    <div class="toc-group">
+      <div class="toc-group-title">Part I · Traffic Management</div>
+      <a class="toc-link" href="#q1"><span class="num">01</span>Traffic Management kya hai</a>
+      <a class="toc-link" href="#q2"><span class="num">02</span>Main TM resources (5)</a>
+      <a class="toc-link" href="#q3"><span class="num">03</span>VirtualService</a>
+      <a class="toc-link" href="#q4"><span class="num">04</span>DestinationRule</a>
+      <a class="toc-link" href="#q5"><span class="num">05</span>VS vs DR — difference</a>
+      <a class="toc-link" href="#q6"><span class="num">06</span>Subsets</a>
+      <a class="toc-link" href="#q7"><span class="num">07</span>Canary Deployment</a>
+      <a class="toc-link" href="#q8"><span class="num">08</span>Retries</a>
+      <a class="toc-link" href="#q9"><span class="num">09</span>Timeouts</a>
+      <a class="toc-link" href="#q10"><span class="num">10</span>Circuit Breaking</a>
+      <a class="toc-link" href="#q11"><span class="num">11</span>Fault Injection</a>
+      <a class="toc-link" href="#q12"><span class="num">12</span>Traffic Mirroring</a>
+      <a class="toc-link" href="#q13"><span class="num">13</span>Gateway vs K8s Ingress</a>
+      <a class="toc-link" href="#q14"><span class="num">14</span>ServiceEntry</a>
+      <a class="toc-link" href="#q15"><span class="num">15</span>🔧 Traffic not reaching svc</a>
+    </div>
+
+    <div class="toc-group">
+      <div class="toc-group-title">Part II · Security</div>
+      <a class="toc-link" href="#q16"><span class="num">16</span>Istio Security overview</a>
+      <a class="toc-link" href="#q17"><span class="num">17</span>4 security components</a>
+      <a class="toc-link" href="#q18"><span class="num">18</span>Mutual TLS (mTLS)</a>
+      <a class="toc-link" href="#q19"><span class="num">19</span>mTLS modes</a>
+      <a class="toc-link" href="#q20"><span class="num">20</span>PeerAuthentication</a>
+      <a class="toc-link" href="#q21"><span class="num">21</span>RequestAuthentication</a>
+      <a class="toc-link" href="#q22"><span class="num">22</span>PeerAuth vs RequestAuth</a>
+      <a class="toc-link" href="#q23"><span class="num">23</span>AuthorizationPolicy</a>
+      <a class="toc-link" href="#q24"><span class="num">24</span>Certificate generation</a>
+      <a class="toc-link" href="#q25"><span class="num">25</span>SPIFFE Identity</a>
+      <a class="toc-link" href="#q26"><span class="num">26</span>AuthorizationPolicy in depth</a>
+      <a class="toc-link" href="#q27"><span class="num">27</span>Enable mTLS for namespace</a>
+      <a class="toc-link" href="#q28"><span class="num">28</span>Verify mTLS working</a>
+    </div>
+
+    <div class="toc-group">
+      <div class="toc-group-title">Part III · Troubleshooting</div>
+      <a class="toc-link" href="#q29"><span class="num">29</span>🔧 403 Forbidden</a>
+      <a class="toc-link" href="#q30"><span class="num">30</span>🔧 STRICT mTLS breaks A→B</a>
+      <a class="toc-link" href="#q31"><span class="num">31</span>🔧 Traffic stuck on v1</a>
+      <a class="toc-link" href="#q32"><span class="num">32</span>🔧 503 No Healthy Upstream</a>
+    </div>
+  </nav>
+
+  <!-- ===================== MAIN ===================== -->
+  <main>
+    <div class="hero">
+      <div class="eyebrow">Service Mesh · Interview Prep</div>
+      <h1>Istio <span class="accent">Traffic Management</span> &amp; <span class="accent">Security</span> — poori tarah samajho, ek hi baar mein</h1>
+      <p class="sub">32 interview-style questions, Hinglish mein explain kiye gaye — with real examples, production scenarios, aur ready-to-speak "interview mein bol sakte ho" answers. Har card ko click karke expand karo.</p>
+
+      <div class="flow">
+        <div class="node">User</div><div class="wire"></div>
+        <div class="node hot">Gateway</div><div class="wire"></div>
+        <div class="node hot">VirtualService</div><div class="wire"></div>
+        <div class="node hot">DestinationRule</div><div class="wire"></div>
+        <div class="node">Pod (v1 / v2)</div>
+      </div>
+    </div>
+
+    <!-- ================= PART I ================= -->
+    <section class="part" id="part1">
+      <div class="part-head"><div class="index">I</div><h2>Traffic Management</h2><div class="count">15 questions</div></div>
+
+      <details class="card" id="q1">
+        <summary><span class="qnum">01</span>What is Traffic Management in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Istio Traffic Management ka matlab hai ki hum control karte hain ki application ka traffic kis Service ya Service ke kis version par jayega.</p>
+          <p>Maan lo production mein application ke do versions chal rahe hain: <code class="inline">v1 → Stable version</code>, <code class="inline">v2 → New version</code>. Naye version <code class="inline">v2</code> par ekdum se 100% traffic nahi bhejna chahte. Istio mein rule bana sakte hain: <strong>90% → v1</strong>, <strong>10% → v2</strong>.</p>
+          <p>Ye routing rule <strong>VirtualService</strong> mein define hoti hai, aur <strong>Envoy proxies</strong> actual traffic ko us rule ke according route karte hain. Agar v2 mein problem nahi aati, gradually traffic increase kar sakte hain: 10% → 30% → 50% → 100%. Isko <strong>Canary Traffic Splitting</strong> kehte hain.</p>
+          <div class="callout example"><span class="label">Easy example</span>Highway par traffic police decide karti hai ki 90% vehicles old safe route par jayengi aur 10% vehicles new route par jayengi testing ke liye. Waise hi Istio traffic ko different application versions ke beech control karta hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio Traffic Management allows us to control service-to-service traffic using VirtualService and DestinationRule, with features like traffic splitting, retries, timeouts, and failover."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q2">
+        <summary><span class="qnum">02</span>What are the main Traffic Management resources in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Istio mein mainly <strong>5 Traffic Management resources</strong> hote hain:</p>
+          <table class="rc">
+            <tr><th>Resource</th><th>Kaam</th><th>Example</th></tr>
+            <tr><td><strong>VirtualService</strong></td><td>Decide karta hai traffic kahan aur kis condition par jayega</td><td>90% → v1, 10% → v2</td></tr>
+            <tr><td><strong>DestinationRule</strong></td><td>Batata hai kis version/subset par jayega + load balancing, connection pool, outlier detection</td><td>v1 subset → version:v1 Pods</td></tr>
+            <tr><td><strong>Gateway</strong></td><td>Cluster ke entry/exit point par traffic handle karta hai</td><td>Internet se app.example.com enter karwana</td></tr>
+            <tr><td><strong>ServiceEntry</strong></td><td>Mesh ke bahar ki external service ko registry mein add karta hai</td><td>External payment API call</td></tr>
+            <tr><td><strong>Sidecar</strong></td><td>Control karta hai Envoy kis traffic ko accept kare</td><td>payment namespace ke proxies ko limited rakhna</td></tr>
+          </table>
+          <div class="flow-mini">
+            <span class="step"><span class="arrow">→</span>User → Gateway → VirtualService → DestinationRule → Service Version (v1/v2) → Pod</span>
+          </div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"The main Istio Traffic Management resources are VirtualService, DestinationRule, Gateway, ServiceEntry, and Sidecar."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q3">
+        <summary><span class="qnum">03</span>What is a VirtualService?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>A VirtualService defines <strong>traffic routing rules</strong>. Suppose we have <code class="inline">reviews-v1</code> and <code class="inline">reviews-v2</code>, and we want 90% traffic → v1, 10% → v2:</p>
+<pre>apiVersion: networking.istio.io/v1
+kind: VirtualService
+spec:
+  hosts:
+    - reviews
+  http:
+    - route:
+        - destination:
+            host: reviews
+            subset: v1
+          weight: 90
+        - destination:
+            host: reviews
+            subset: v2
+          weight: 10</pre>
+          <div class="callout production"><span class="label">Production use case</span>Canary deployment without changing the Kubernetes Service.</div>
+        </div>
+      </details>
+
+      <details class="card" id="q4">
+        <summary><span class="qnum">04</span>What is a DestinationRule?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>A DestinationRule defines <strong>traffic policies after routing has selected a destination</strong>. It can configure: subsets, load balancing, connection pools, circuit breaking / outlier detection, TLS settings.</p>
+<pre>apiVersion: networking.istio.io/v1
+kind: DestinationRule
+spec:
+  host: reviews
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2</pre>
+          <div class="flow-mini">
+            <span class="step"><span class="arrow">↓</span>VirtualService → Route traffic to subset: v2</span>
+            <span class="step"><span class="arrow">↓</span>DestinationRule → Defines which Pods belong to v2</span>
+          </div>
+          <div class="callout production"><span class="label">Production use case</span>Canary deployment without changing the Kubernetes Service.</div>
+        </div>
+      </details>
+
+      <details class="card" id="q5">
+        <summary><span class="qnum">05</span>Difference between VirtualService and DestinationRule?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Maan lo <code class="inline">product-service</code> ke do versions chal rahe hain: v1 (stable), v2 (new).</p>
+          <p><strong>VirtualService</strong> decide karega ki traffic kis version par aur kitna jayega — jaise 90% → v1, 10% → v2.</p>
+          <p><strong>DestinationRule</strong> v1 aur v2 ke <strong>subsets define karega</strong> — v1 subset = version:v1 label wale Pods, v2 subset = version:v2 label wale Pods. Ye destination side ki policies bhi define karta hai: load balancing, connection pool, outlier detection, TLS settings.</p>
+          <div class="flow-mini"><span class="step"><span class="arrow">→</span>Request → VirtualService (kahan bhejna hai?) → DestinationRule (subset/policy kya hai?) → Pod</span></div>
+          <div class="callout example"><span class="label">Easy example</span>VirtualService ek traffic police hai jo decide karta hai ki gaadi kis road par jayegi. DestinationRule us destination road ke rules define karta hai, jaise kaunsi lane use hogi.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"VirtualService defines where and how traffic is routed, while DestinationRule defines subsets and traffic policies for the destination service."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q6">
+        <summary><span class="qnum">06</span>What are subsets in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Subsets are <strong>logical groups of service instances</strong>, usually based on Pod labels.</p>
+<pre>reviews Service
+  Pod-1 → version=v1
+  Pod-2 → version=v1
+  Pod-3 → version=v2
+
+DestinationRule:
+  subsets:
+    - name: v1
+      labels: {version: v1}
+    - name: v2
+      labels: {version: v2}</pre>
+          <p>Then VirtualService can route 90% → v1, 10% → v2.</p>
+          <div class="callout production"><span class="label">Production use case</span>Canary deployment and A/B testing.</div>
+        </div>
+      </details>
+
+      <details class="card" id="q7">
+        <summary><span class="qnum">07</span>How does Istio implement Canary Deployment?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Istio uses a VirtualService and DestinationRule to split traffic between application versions.</p>
+<pre>route:
+  - destination:
+      host: payment
+      subset: stable
+    weight: 90
+  - destination:
+      host: payment
+      subset: canary
+    weight: 10</pre>
+          <div class="flow-mini">
+            <span class="step"><span class="arrow">1.</span>Deploy v2</span>
+            <span class="step"><span class="arrow">2.</span>Send 5% traffic</span>
+            <span class="step"><span class="arrow">3.</span>Monitor errors and latency</span>
+            <span class="step"><span class="arrow">4.</span>Increase to 25% → 50% → 100%</span>
+            <span class="step"><span class="arrow">⚠</span>Agar problems aayein, route traffic back to v1</span>
+          </div>
+        </div>
+      </details>
+
+      <details class="card" id="q8">
+        <summary><span class="qnum">08</span>How do retries work in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Retry ka matlab hai ki agar request pehli baar fail ho gayi, toh Istio automatically us request ko dobara try karta hai.</p>
+          <p>Maan lo <code class="inline">frontend-service → payment-service</code>. Frontend ne request bheji, lekin payment service temporary busy thi aur <strong>503 Service Unavailable</strong> aa gaya. VirtualService mein max 3 attempts configure hain:</p>
+          <div class="flow-mini">
+            <span class="step">1st Attempt → 503 Error ❌</span>
+            <span class="step">2nd Attempt → Again Failed ❌</span>
+            <span class="step">3rd Attempt → Success ✅</span>
+          </div>
+          <p>Ye retry <strong>Envoy proxy automatically karta hai</strong> — application developer ko code mein retry logic likhne ki zarurat nahi.</p>
+          <div class="callout example"><span class="label">Easy example</span>Aap kisi ko phone karte ho, pehli baar call connect nahi hui, toh automatically 2-3 baar dobara call try hoti hai.</div>
+          <p><strong>⚠️ Production point:</strong> Bahut zyada retries configure nahi karni chahiye — agar backend already overloaded hai, extra retries us par aur load badha sakti hain.</p>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio retries automatically resend failed requests through Envoy proxy based on the retry policy configured in VirtualService."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q9">
+        <summary><span class="qnum">09</span>How do timeouts work in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Timeout ka matlab hai ki Istio decide karta hai request bhejne ke baad response ke liye maximum kitni der wait karna hai.</p>
+          <p>VirtualService mein <code class="inline">timeout: 5s</code> configure kiya hai. Agar payment service 3 sec mein respond kar de → Success ✅. Agar 5 sec se zyada leti hai → Envoy timeout kar dega ❌.</p>
+          <p>Iska benefit: frontend service slow backend ke liye indefinitely wait nahi karti — application resources/threads unnecessary block hone se bachte hain.</p>
+          <div class="callout example"><span class="label">Easy example</span>Aap cab book karte ho aur decide karte ho ki maximum 5 minutes driver ka wait karunga. 5 minutes mein nahi aaya toh booking cancel.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio timeout defines how long Envoy proxy waits for a backend response before terminating the request."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q10">
+        <summary><span class="qnum">10</span>What is Circuit Breaking in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Agar backend Service continuously fail ho rahi hai ya overload ho gayi hai, toh Istio usko aur zyada requests bhejne se temporarily rokta ya limit karta hai.</p>
+          <p>Circuit Breaking ke bina: har request same failed Pod par jaake error deti rehti hai → cascading failure. Istio mein <strong>DestinationRule ke outlierDetection</strong> se continuously failing Pod ko load-balancing pool se temporarily nikal sakte hain:</p>
+          <div class="flow-mini">
+            <span class="step">Pod continuously fails → Envoy detects errors → Pod temporarily ejected → Traffic healthy Pods par</span>
+          </div>
+          <p><strong>connectionPool</strong> ke through connections/pending requests ki limits bhi set kar sakte hain, taaki Service overload na ho.</p>
+          <div class="callout example"><span class="label">Easy example</span>Highway ka ek bridge damaged hai — traffic police temporarily bridge close karke traffic ko safe route par bhej deti hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Circuit Breaking in Istio protects services from overload and cascading failures by limiting connections and temporarily ejecting unhealthy instances using DestinationRule policies."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q11">
+        <summary><span class="qnum">11</span>What is Fault Injection in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Fault Injection ka matlab hai ki hum jaan-bujhkar application ke traffic mein problem create karte hain, taaki check kar saken ki application failure situation ko properly handle karti hai ya nahi.</p>
+          <p>VirtualService mein rule: <code class="inline">10% requests → 5 seconds delay</code>, ya <code class="inline">10% requests → HTTP 500 Error</code>.</p>
+          <p>Istio mein 2 types hote hain: <strong>Delay</strong> (response intentionally slow) aur <strong>Abort</strong> (intentionally HTTP error return).</p>
+          <div class="callout example"><span class="label">Easy example</span>Fire drill mein jaan-bujhkar emergency situation simulate ki jaati hai taaki check kar saken system/team properly handle karte hain ya nahi.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Fault Injection in Istio intentionally introduces delays or HTTP errors using VirtualService to test application resiliency and failure handling."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q12">
+        <summary><span class="qnum">12</span>What is Traffic Mirroring?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Traffic Mirroring ka matlab hai ki real production traffic ki ek copy hum background mein new version ko bhejte hain testing ke liye, lekin actual user par koi impact nahi hota.</p>
+          <div class="flow-mini">
+            <span class="step">User → v1 → Response → User</span>
+            <span class="step">      ↘ Copy → v2 → Response Ignored</span>
+          </div>
+          <p>User ko sirf v1 ka response milega — v2 ka response ignore kar diya jayega. Benefit: new version ko real production traffic ke saath test kar sakte hain bina actual users ko impact kiye.</p>
+          <div class="callout example"><span class="label">Easy example</span>Ek student actual exam de raha hai, question paper ki copy kisi new AI checking system ko testing ke liye bhej di gayi — actual result trusted system se hi aayega.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Traffic Mirroring in Istio sends a copy of live traffic to another service version for testing, while the mirrored response is ignored and does not affect the user."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q13">
+        <summary><span class="qnum">13</span>Istio Gateway vs Kubernetes Ingress?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p><strong>Istio Gateway</strong> service mesh ka main entry gate hai — bahar se aane wale traffic ko mesh ke andar allow karta hai. Lekin: 👉 Gateway sirf traffic ko <em>receive</em> karta hai. 👉 Traffic kis Service ke paas jayega — ye <strong>VirtualService</strong> decide karta hai.</p>
+          <div class="flow-mini"><span class="step">User → Istio Gateway → VirtualService → product-service → Pod</span></div>
+          <table class="rc">
+            <tr><th>Kubernetes Ingress</th><th>Istio Gateway</th></tr>
+            <tr><td>Mainly HTTP/HTTPS traffic route karta hai (simple routing)</td><td>Advanced traffic management ke saath kaam karta hai: Traffic Splitting, Retries, Timeouts, Circuit Breaking, Traffic Mirroring, mTLS</td></tr>
+          </table>
+          <div class="callout example"><span class="label">Easy example</span>Mall ka Main Gate = Istio Gateway (har visitor pehle yahin se enter karega). Reception desk = VirtualService (decide karta hai kis shop mein bhejna hai).</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio Gateway is the entry point of the Istio service mesh. It accepts incoming traffic, while VirtualService decides where that traffic should go. Kubernetes Ingress is mainly used for HTTP/HTTPS routing, whereas Istio Gateway provides advanced traffic management features."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q14">
+        <summary><span class="qnum">14</span>What is a ServiceEntry?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">ServiceEntry ka matlab hai Istio ko mesh ke bahar wali external service ke baare mein batana.</p>
+          <p>Normally Istio ko sirf mesh ke andar chalne wali services ka pata hota hai. Agar application ko kisi external API se baat karni hai — jaise <code class="inline">frontend-service → payment.example.com</code> — toh Istio ko batana padega ki ye external service valid hai.</p>
+          <div class="flow-mini"><span class="step">Frontend Pod → Envoy Sidecar → ServiceEntry → External Payment API</span></div>
+          <div class="callout production"><span class="label">Production example</span>E-commerce app payment ke liye Stripe ya map ke liye Google Maps API use karti hai — <code class="inline">maps.googleapis.com</code> ke liye ServiceEntry define karte hain.</div>
+          <div class="callout example"><span class="label">Easy example</span>Company employees normally office ke andar hi kaam karte hain. Kisi employee ko dusri company jaana hai — guard tabhi jaane dega jab permission/entry pass record mein hoga.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"ServiceEntry is an Istio resource that tells the service mesh about external services, allowing applications inside the mesh to securely communicate with APIs or services outside the Kubernetes cluster."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q15">
+        <summary><span class="qnum">15</span>🔧 Traffic not reaching service after creating VirtualService — troubleshoot?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Production mein step-by-step troubleshooting:</p>
+          <div class="flow-mini">
+            <span class="step"><strong>Step 1:</strong> VirtualService check — host, gateway, service name, port sahi hain?</span>
+            <span class="step"><strong>Step 2:</strong> Service &amp; Endpoints check — selector Pod labels se match kar raha hai?</span>
+            <span class="step"><strong>Step 3:</strong> DestinationRule &amp; Subset check — subset defined hai, Pods par label hai?</span>
+            <span class="step"><strong>Step 4:</strong> Sidecar Injection check — <code class="inline">kubectl get pods</code> (2 containers: app + istio-proxy)</span>
+            <span class="step"><strong>Step 5:</strong> Istio Configuration check — <code class="inline">istioctl proxy-status</code>, <code class="inline">istioctl analyze</code></span>
+            <span class="step"><strong>Step 6:</strong> Logs check — <code class="inline">kubectl logs &lt;pod&gt; -c istio-proxy</code></span>
+          </div>
+          <div class="callout production"><span class="label">Real production example</span>VirtualService mein <code class="inline">subset: v1</code>, lekin Pod ka label <code class="inline">version: version1</code> — v1 aur version1 match nahi kar rahe. Result: 503 Service Unavailable. Label ko <code class="inline">version: v1</code> kar diya → traffic chalne lag gaya.</div>
+          <table class="rc">
+            <tr><th>Problem</th><th>Result</th></tr>
+            <tr><td>Wrong VirtualService host</td><td>Traffic rule doesn't apply</td></tr>
+            <tr><td>Gateway mismatch</td><td>External request doesn't match route</td></tr>
+            <tr><td>Undefined subset</td><td>503 errors / no healthy upstream</td></tr>
+            <tr><td>Pod labels don't match subset</td><td>No endpoints for subset</td></tr>
+            <tr><td>Wrong Service port</td><td>Connection failures</td></tr>
+            <tr><td>Envoy configuration not synced</td><td>Stale routing configuration</td></tr>
+            <tr><td>Sidecar missing</td><td>Expected mesh traffic behavior not applied</td></tr>
+            <tr><td>mTLS mismatch</td><td>TLS/connectivity failures</td></tr>
+          </table>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"I first verify the VirtualService configuration, then check the Service and Endpoints, DestinationRule subsets and Pod labels, confirm Envoy sidecar injection, validate Istio configuration using istioctl, and finally review the istio-proxy logs to identify the root cause."</div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= PART II ================= -->
+    <section class="part" id="part2">
+      <div class="part-head"><div class="index">II</div><h2>Security</h2><div class="count">13 questions</div></div>
+
+      <details class="card" id="q16">
+        <summary><span class="qnum">16</span>What is Istio Security?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Istio Security ka matlab hai service-to-service communication ko secure banana — kaun kis service se baat kar sakta hai, aur secure tareeke se baat karega, ye Istio control karta hai.</p>
+          <p><strong>3 main pillars:</strong></p>
+          <div class="flow-mini">
+            <span class="step">1. <strong>Authentication</strong> — verify karta hai request kis service se aa rahi hai</span>
+            <span class="step">2. <strong>mTLS</strong> — communication encrypt hoti hai, dono certificates exchange karte hain</span>
+            <span class="step">3. <strong>Authorization</strong> — permission check: allowed hai ya nahi</span>
+          </div>
+          <div class="callout example"><span class="label">Easy example</span>Authentication = guard ID card check karta hai. mTLS = dono identity verify karke secure entry. Authorization = guard check karta hai kya us room mein jaane ki permission hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio Security secures service-to-service communication using Authentication, mTLS, and Authorization. It verifies service identity, encrypts communication, and ensures that only authorized services can communicate with each other."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q17">
+        <summary><span class="qnum">17</span>What are the main security components in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p><strong>4 main components</strong> milkar decide karte hain ki communication secure hogi, identity verify hogi aur sirf authorized services hi baat kar payengi:</p>
+          <table class="rc">
+            <tr><th>Component</th><th>Kaam</th></tr>
+            <tr><td><strong>PeerAuthentication</strong></td><td>mTLS mode decide karta hai — STRICT / PERMISSIVE / DISABLE</td></tr>
+            <tr><td><strong>RequestAuthentication</strong></td><td>JWT Token verify karta hai — valid → allow ✅, invalid → 401 ❌</td></tr>
+            <tr><td><strong>AuthorizationPolicy</strong></td><td>Permission check karta hai — deny → 403 Forbidden</td></tr>
+            <tr><td><strong>Istiod</strong></td><td>Control plane — automatically certificates generate/distribute/renew karta hai</td></tr>
+          </table>
+          <div class="flow-mini">
+            <span class="step">Frontend Service ⬇️ PeerAuthentication (mTLS Check) ⬇️ RequestAuthentication (JWT Check) ⬇️ AuthorizationPolicy (Permission Check) ⬇️ Payment Service</span>
+          </div>
+          <div class="callout example"><span class="label">Easy example</span>Airport: PeerAuthentication = gate par secure entry check. RequestAuthentication = passport/boarding pass verify. AuthorizationPolicy = flight mein baithne ki permission. Istiod = airport authority jo ID cards issue/renew karti hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"The main Istio security components are PeerAuthentication for mTLS enforcement, RequestAuthentication for JWT validation, AuthorizationPolicy for access control, and Istiod for automatic certificate management."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q18">
+        <summary><span class="qnum">18</span>What is Mutual TLS (mTLS)?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">mTLS ka matlab hai ki dono services ek dusre ki identity verify karti hain aur encrypted communication karti hain.</p>
+          <div class="flow-mini">
+            <span class="step">Normal TLS: Client → verify Server certificate → Server</span>
+            <span class="step">Mutual TLS: Client ⇅ both verify certificates ⇅ Server</span>
+          </div>
+          <p><strong>Production benefits:</strong> Encryption · Authentication · Prevents spoofing · Secure service-to-service communication.</p>
+        </div>
+      </details>
+
+      <details class="card" id="q19">
+        <summary><span class="qnum">19</span>What are the mTLS modes in Istio?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Istio supports <strong>3 modes</strong>:</p>
+          <table class="rc">
+            <tr><th>Mode</th><th>Behaviour</th><th>Use case</th></tr>
+            <tr><td>🔒 <strong>STRICT</strong></td><td>Only encrypted (mTLS) traffic allowed. Plain HTTP ✗</td><td>Most secure — production</td></tr>
+            <tr><td>🔄 <strong>PERMISSIVE</strong></td><td>Both mTLS and plain HTTP allowed</td><td>Migration phase — old apps ko dheere-dheere migrate karna</td></tr>
+            <tr><td>🚫 <strong>DISABLE</strong></td><td>No mTLS, plain-text communication</td><td>Generally avoided in production</td></tr>
+          </table>
+          <div class="callout example"><span class="label">Easy example</span>STRICT = "sirf ID card wale hi andar aa sakte hain." PERMISSIVE = "ID card wale bhi aa sakte hain aur guest pass wale bhi." DISABLE = koi checking hi nahi.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istio supports three mTLS modes: STRICT, where only mTLS traffic is allowed; PERMISSIVE, where both mTLS and non-mTLS traffic are accepted; and DISABLE, where mTLS is turned off."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q20">
+        <summary><span class="qnum">20</span>What is PeerAuthentication?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>PeerAuthentication configures <strong>how workloads accept incoming connections</strong>.</p>
+<pre>apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+spec:
+  mtls:
+    mode: STRICT</pre>
+          <div class="callout production"><span class="label">Production example</span>Payment services only accept encrypted traffic.</div>
+        </div>
+      </details>
+
+      <details class="card" id="q21">
+        <summary><span class="qnum">21</span>What is RequestAuthentication?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>RequestAuthentication validates <strong>JWT tokens</strong>.</p>
+          <div class="flow-mini"><span class="step">User → JWT Token → Envoy → Validate JWT → Application</span></div>
+          <div class="callout production"><span class="label">Production example</span>APIs secured using OAuth / OpenID Connect.</div>
+        </div>
+      </details>
+
+      <details class="card" id="q22">
+        <summary><span class="qnum">22</span>PeerAuthentication vs RequestAuthentication — difference?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p><strong>PeerAuthentication</strong> = Service ki identity check karta hai aur mTLS enforce karta hai. <strong>RequestAuthentication</strong> = User ya application ka JWT token check karta hai.</p>
+          <div class="flow-mini">
+            <span class="step">frontend → payment (mTLS) ✅ Allowed</span>
+            <span class="step">legacy-app → payment (No mTLS) ❌ Rejected — <em>PeerAuthentication ka kaam</em></span>
+          </div>
+          <div class="flow-mini">
+            <span class="step">Token valid → Request allow ✅</span>
+            <span class="step">Token invalid/expired → 401 Unauthorized ❌ — <em>RequestAuthentication ka kaam</em></span>
+          </div>
+          <div class="callout example"><span class="label">Easy example</span>PeerAuthentication = security guard check karta hai aap company employee ho aur valid ID card ke saath aaye ho. RequestAuthentication = reception par meeting pass/visitor token check hota hai.</div>
+          <p><strong>Yaad rakhne ki trick 🎯</strong> — PeerAuthentication = Service ki Identity + mTLS. RequestAuthentication = User/Application ka JWT Token.</p>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"PeerAuthentication enforces mTLS and verifies the identity of communicating services, while RequestAuthentication validates JWT tokens to authenticate end users or applications before processing the request."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q23">
+        <summary><span class="qnum">23</span>What is AuthorizationPolicy?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>AuthorizationPolicy decides <strong>who can access what</strong>.</p>
+          <div class="flow-mini">
+            <span class="step">Frontend ✓ &nbsp; Payment ✓ &nbsp; Database ✗</span>
+          </div>
+        </div>
+      </details>
+
+      <details class="card" id="q24">
+        <summary><span class="qnum">24</span>How does Istio generate certificates?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">Istio mein certificates manually generate nahi karne padte — ye kaam automatically <strong>Istiod</strong> karta hai.</p>
+          <div class="flow-mini">
+            <span class="step">Frontend Pod Start ⬇️ Envoy Sidecar → Istiod ⬇️ Certificate Receive ⬇️ Payment Pod bhi same process ⬇️ Frontend ↔ Payment (Secure mTLS Communication)</span>
+          </div>
+          <p>Certificates ki validity limited hoti hai — jab expire hone wala hota hai, <strong>Istiod automatically naya certificate issue kar deta hai.</strong> Manual renewal ki zarurat nahi.</p>
+          <div class="callout example"><span class="label">Easy example</span>Naya employee join karta hai → HR automatically ID Card de deta hai. Card expire hone wala hai → HR bina employee ke kuch kiye naya card issue kar deta hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"Istiod automatically generates, distributes, and rotates mTLS certificates for Envoy sidecars. This enables secure service-to-service communication without any manual certificate management."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q25">
+        <summary><span class="qnum">25</span>What is SPIFFE Identity?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">SPIFFE Identity ka matlab hai ki Istio har service ya Pod ko ek unique identity deta hai — Pod ka IP change ho sakta hai, lekin SPIFFE Identity same rehti hai.</p>
+<pre>frontend-service → spiffe://cluster.local/ns/default/sa/frontend
+payment-service   → spiffe://cluster.local/ns/default/sa/payment</pre>
+          <p>Envoy certificate ke andar SPIFFE Identity check karta hai — trusted → ✅ allowed, mismatch → ❌ rejected. Ye Service Account ke basis par generate hoti hai, isliye workload ki trusted identity IP change hone par bhi bani rehti hai.</p>
+          <div class="flow-mini"><span class="step">Frontend Pod ⬇️ Istiod gives SPIFFE Identity + Certificate ⬇️ Frontend → Payment ⬇️ Envoy verifies SPIFFE Identity ⬇️ Secure mTLS Communication</span></div>
+          <div class="callout example"><span class="label">Easy example</span>Company mein employee ka desk number roz change ho sakta hai, lekin Employee ID kabhi nahi badalta — guard employee ko desk se nahi, ID se pehchanta hai.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"SPIFFE Identity is a unique identity assigned to every workload by Istio. It is embedded in the mTLS certificate and is used to authenticate services securely instead of relying on changing Pod IP addresses."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q26">
+        <summary><span class="qnum">26</span>How does Istio AuthorizationPolicy work? (in depth)<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Yaad rakho: <strong>Authentication</strong> bolta hai "Tum kaun ho?" — <strong>Authorization</strong> bolta hai "Tumhe kya karne ki permission hai?"</p>
+          <p><strong>Example 1:</strong> payment-service par policy: sirf frontend-service hi access kar sakti hai.</p>
+          <div class="flow-mini">
+            <span class="step">frontend-service → payment-service ✅ Allowed</span>
+            <span class="step">inventory-service → payment-service ❌ 403 Forbidden</span>
+          </div>
+          <p><strong>Example 2:</strong> payment-service ke APIs — GET /balance (sab users) vs POST /payment (sirf Admin).</p>
+          <div class="callout example"><span class="label">Real life example</span>Security guard ID Card check karta hai (Authentication). Manager bolta hai "meeting room mein ja sakte ho, server room mein nahi" (Authorization). ID hona hi kaafi nahi — permission bhi honi chahiye.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"AuthorizationPolicy controls access after authentication. It allows or denies requests based on service identity, user identity, namespace, HTTP methods, paths, or other request attributes. If the policy matches, the request is allowed; otherwise, Istio returns a 403 Forbidden response."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q27">
+        <summary><span class="qnum">27</span>How would you enable mTLS for an entire namespace?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Us namespace ke andar ek <strong>PeerAuthentication</strong> policy create karte hain aur <code class="inline">mtls.mode: STRICT</code> set kar dete hain — matlab: is namespace ke andar jitni bhi services hain, sabko sirf mTLS use karke hi communicate karna hoga.</p>
+          <div class="flow-mini">
+            <span class="step">frontend → payment (mTLS) ✅ Allowed</span>
+            <span class="step">payment → order (mTLS) ✅ Allowed</span>
+            <span class="step">legacy-app (no mTLS) → payment ❌ Rejected</span>
+          </div>
+          <div class="callout example"><span class="label">Real life example</span>"Aaj se is floor par sirf wahi employees aa sakte hain jinke paas valid company ID card hai." ID card wale andar, baaki gate par hi rok diye jayenge.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"To enable mTLS for an entire namespace, we create a PeerAuthentication resource in that namespace and set mtls.mode to STRICT. After that, all services in the namespace must communicate using mutual TLS, otherwise Istio rejects the request."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q28">
+        <summary><span class="qnum">28</span>How do you verify that mTLS is working?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>Commands jo Istio deta hai:</p>
+<pre>istioctl authn tls-check frontend-pod.default
+istioctl proxy-config cluster</pre>
+          <p>Output <code class="inline">TLS Mode: ISTIO_MUTUAL</code> → secure mTLS communication ho raha hai ✅. Output <code class="inline">DISABLE</code> ya plain text → mTLS properly enable nahi hua ❌.</p>
+          <p><strong>Aur bhi tarike:</strong> PeerAuthentication check karo · DestinationRule check karo · Envoy proxy logs check karo · Kiali dashboard mein mTLS status dekho.</p>
+          <div class="callout example"><span class="label">Real life example</span>Do employees secure office mein enter kar rahe hain — dono apna ID card ek dusre ko aur security system ko dikhate hain. Dono valid → entry ✅.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"We verify mTLS by using istioctl commands such as istioctl authn tls-check or istioctl proxy-config cluster, and by checking PeerAuthentication, DestinationRule, Envoy logs, or Kiali. If the TLS mode shows ISTIO_MUTUAL, it confirms that secure mTLS communication is working between the services."</div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= PART III ================= -->
+    <section class="part" id="part3">
+      <div class="part-head"><div class="index">III</div><h2>Production Troubleshooting</h2><div class="count">4 scenarios</div></div>
+
+      <details class="card" id="q29">
+        <summary><span class="qnum">29</span>🔧 A service is getting "403 Forbidden" — troubleshoot?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">403 Forbidden ka matlab hai request service tak pahunch gayi, lekin Istio ne usko permission na hone ki wajah se block kar diya — network problem nahi, authorization/authentication ki problem ho sakti hai.</p>
+          <div class="flow-mini">
+            <span class="step"><strong>Step 1:</strong> AuthorizationPolicy check karo — koi restrictive rule toh nahi?</span>
+            <span class="step"><strong>Step 2:</strong> RequestAuthentication check karo — JWT valid, expired toh nahi?</span>
+            <span class="step"><strong>Step 3:</strong> PeerAuthentication (mTLS) check karo — STRICT mode client ke bina mTLS ke reject toh nahi kar raha?</span>
+            <span class="step"><strong>Step 4:</strong> Envoy Proxy Logs — "RBAC: access denied" milega direct clue</span>
+            <span class="step"><strong>Step 5:</strong> <code class="inline">istioctl analyze</code> — config error/conflict check</span>
+          </div>
+          <div class="callout production"><span class="label">Real production example</span>payment-service par AuthorizationPolicy — sirf frontend-service allowed. inventory → payment request bhejte hi 403 Forbidden. Business requirement ke hisaab se policy update karke inventory ko allow kiya.</div>
+          <div class="callout example"><span class="label">Real life example</span>Office building mein aana allow tha (valid ID), lekin Server Room ka door kholte hi "Access Denied" — us room ki permission nahi thi.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"If I receive a 403 Forbidden error, I first check the AuthorizationPolicy to verify access rules, then validate RequestAuthentication (JWT), PeerAuthentication and mTLS configuration, review Envoy proxy logs for RBAC denial messages, and finally run istioctl analyze to identify any policy or configuration issues."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q30">
+        <summary><span class="qnum">30</span>🔧 Service-A cannot communicate with Service-B after enabling STRICT mTLS — troubleshoot?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>STRICT mTLS ka matlab hai dono services ko mTLS use karna hi padega — kisi ek mein problem hai toh communication fail.</p>
+          <div class="flow-mini">
+            <span class="step"><strong>Step 1:</strong> PeerAuthentication check — sahi namespace mein <code class="inline">mtls.mode: STRICT</code>?</span>
+            <span class="step"><strong>Step 2:</strong> DestinationRule check — client side TLS mode <code class="inline">ISTIO_MUTUAL</code> hai?</span>
+            <span class="step"><strong>Step 3:</strong> Sidecar Injection verify — dono pods mein Envoy sidecar hai? (⭐ most common issue)</span>
+            <span class="step"><strong>Step 4:</strong> <code class="inline">istioctl proxy-status</code> — Envoy Istiod se connected hai?</span>
+            <span class="step"><strong>Step 5:</strong> Envoy Logs — TLS handshake / certificate error?</span>
+            <span class="step"><strong>Step 6:</strong> Certificates valid hain, expire toh nahi hue?</span>
+          </div>
+          <div class="callout production"><span class="label">Real production example</span>frontend (Service-A) → payment (Service-B) call fail ✗. Dekha frontend pod mein Envoy sidecar hi inject nahi hua tha — pod restart karke sidecar injection enable kiya → request successfully chal gaya ✅. Root cause: missing Envoy sidecar.</div>
+          <div class="callout example"><span class="label">Real life example</span>Do employees secure meeting room mein jaane hain, rule hai dono ke paas ID card hona chahiye. Ek bhool gaya → security meeting allow nahi karegi.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"If communication fails after enabling STRICT mTLS, I first verify the PeerAuthentication and DestinationRule configuration, then ensure both pods have Istio sidecars, check proxy connectivity using istioctl proxy-status, review Envoy logs for TLS handshake or certificate errors, and finally verify that valid certificates are present. In production, a missing sidecar or incorrect ISTIO_MUTUAL configuration is one of the most common causes."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q31">
+        <summary><span class="qnum">31</span>🔧 VirtualService created, but traffic still going to old version (v1) — troubleshoot?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p>VirtualService create ho jana alag baat hai, aur uska routing apply hona alag baat hai. Agar routing apply nahi hui, toh traffic old version par hi jayega.</p>
+          <div class="flow-mini">
+            <span class="step"><strong>Step 1:</strong> VirtualService check — host, destination service, subset sahi hai?</span>
+            <span class="step"><strong>Step 2:</strong> DestinationRule check — v1 aur v2 subsets properly defined hain?</span>
+            <span class="step"><strong>Step 3 ⭐ (most common):</strong> Pod Labels check — DestinationRule ke labels aur Pod labels exactly same hone chahiye</span>
+            <span class="step"><strong>Step 4:</strong> Gateway aur Host check — correct Gateway/Host hit ho raha hai?</span>
+            <span class="step"><strong>Step 5:</strong> <code class="inline">istioctl proxy-config routes &lt;pod&gt; -n &lt;namespace&gt;</code> — latest route mila?</span>
+          </div>
+          <div class="callout production"><span class="label">Real production example</span>VirtualService: 100% traffic → v2. Users bol rahe "abhi bhi v1 hi open ho raha hai." DestinationRule aur VirtualService sahi the, lekin <code class="inline">payment-v2</code> Pod par <code class="inline">version: v2</code> label hi missing tha. Label add karke Pod restart kiya → traffic v2 par jana start ho gaya ✅.</div>
+          <div class="callout example"><span class="label">Real life example</span>Courier ko bola gaya "saare parcels Building B mein deliver karna," lekin Building B par name plate hi nahi lagi — courier purani Building A mein hi deliver karta rahega.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"If traffic is still going to the old version after creating a VirtualService, I first verify the VirtualService routing rules, then check the DestinationRule subsets, ensure Pod labels match the subset labels, verify the correct Gateway and host are being used, and finally inspect the Envoy route configuration using istioctl proxy-config routes. In production, the most common issue is a mismatch between the Pod labels and the DestinationRule subset labels."</div>
+        </div>
+      </details>
+
+      <details class="card" id="q32">
+        <summary><span class="qnum">32</span>🔧 "503 No Healthy Upstream" — iska kya matlab hai?<span class="chev">›</span></summary>
+        <div class="card-body">
+          <p class="hi">503 No Healthy Upstream ka matlab hai request Istio tak successfully pahunch gayi hai, lekin Istio ko ek bhi healthy backend pod nahi mila jahan wo request forward kar sake — network problem nahi, problem backend service/pods mein hai.</p>
+          <div class="flow-mini">
+            <span class="step"><strong>Step 1:</strong> <code class="inline">kubectl get pods</code> — CrashLoopBackOff / Pending / Error?</span>
+            <span class="step"><strong>Step 2 ⭐:</strong> Readiness Probe check — Pod "Running" hai lekin "0/1 Ready"?</span>
+            <span class="step"><strong>Step 3:</strong> Service Selector check — chhoti si spelling mismatch bhi endpoint zero kar deta hai</span>
+            <span class="step"><strong>Step 4:</strong> DestinationRule/VirtualService check — v2 ke healthy Pods exist karte hain?</span>
+            <span class="step"><strong>Step 5:</strong> <code class="inline">kubectl get endpoints payment-service</code> — output <code class="inline">&lt;none&gt;</code> aaye toh yahi direct 503 ka reason hai</span>
+          </div>
+          <div class="callout production"><span class="label">Real production example</span>payment-service ke 2 Pods Running hain, lekin readiness probe fail ho rahi hai → Kubernetes unhe "Ready" mark nahi karta → Service endpoints zero → Envoy: "No Healthy Upstream." Readiness issue fix hote hi Pods Ready ho gaye, endpoints aa gaye, traffic chalna start ✅.</div>
+          <div class="callout example"><span class="label">Real life example</span>Restaurant mein order le liya gaya, lekin kitchen mein saare chefs chhutti par hain — "order toh le liya hai, lekin khana banane ke liye koi available nahi." Receptionist = Envoy, Chefs = Backend Pods.</div>
+          <div class="callout interview"><span class="label">Interview mein bol sakte ho</span>"503 No Healthy Upstream means Envoy received the request successfully but couldn't find any healthy backend endpoints. I first check pod status, readiness probes, service selectors, service endpoints, and then verify the VirtualService and DestinationRule configuration. In production, the most common causes are failed readiness probes or missing service endpoints."</div>
+        </div>
+      </details>
+    </section>
+
+    <footer>Made for revision <span class="dot">·</span> Istio Traffic Management &amp; Security <span class="dot">·</span> 32/32 questions covered</footer>
+  </main>
+</div>
+
+<script>
+  // Expand / Collapse all
+  document.getElementById('expandAll').addEventListener('click', () => {
+    document.querySelectorAll('details.card').forEach(d => d.open = true);
+  });
+  document.getElementById('collapseAll').addEventListener('click', () => {
+    document.querySelectorAll('details.card').forEach(d => d.open = false);
+  });
+
+  // Search filter
+  const searchBox = document.getElementById('searchBox');
+  searchBox.addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('details.card').forEach(card => {
+      const text = card.textContent.toLowerCase();
+      const match = text.includes(q);
+      card.classList.toggle('hidden', q.length > 0 && !match);
+      if (q.length > 0 && match) card.open = true;
+    });
+    // also hide sidebar links that don't match (soft filter, optional)
+  });
+
+  // Active TOC highlight on scroll
+  const links = Array.from(document.querySelectorAll('.toc-link'));
+  const cards = links.map(l => document.querySelector(l.getAttribute('href')));
+  const onScroll = () => {
+    let currentIndex = 0;
+    cards.forEach((c, i) => {
+      if (c && c.getBoundingClientRect().top < 140) currentIndex = i;
+    });
+    links.forEach((l, i) => l.classList.toggle('active', i === currentIndex));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+</script>
+</body>
+</html>
